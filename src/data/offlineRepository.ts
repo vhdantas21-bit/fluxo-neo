@@ -51,10 +51,20 @@ function write(key: string, value: unknown) {
 }
 
 /** Apaga a cópia local e a fila de um usuário (ao sair da conta). */
-export function clearOfflineData(userId: string) {
+/** Usuários cujos dados locais foram apagados: a instância ainda montada não grava mais nada. */
+const revoked = new Set<string>()
+
+/**
+ * Apaga a cópia local de um usuário (ao sair da conta ou quando a sessão expira).
+ * `keepQueue`: mantém só as alterações ainda não enviadas, para não perdê-las
+ * se a mesma pessoa entrar de novo (a sessão pode expirar sem ela querer).
+ */
+export function clearOfflineData(userId: string, opts: { keepQueue?: boolean } = {}) {
+  revoked.add(userId)
   try {
     localStorage.removeItem(cacheKey(userId))
-    localStorage.removeItem(outboxKey(userId))
+    const queue = read<unknown[]>(outboxKey(userId)) ?? []
+    if (!opts.keepQueue || queue.length === 0) localStorage.removeItem(outboxKey(userId))
   } catch {
     /* nada a fazer */
   }
@@ -118,6 +128,7 @@ export class OfflineRepository implements DataRepository {
     private readonly inner: DataRepository,
     private readonly userId: string,
   ) {
+    revoked.delete(userId) // entrou de novo: volta a guardar a cópia
     this.outbox = read<Op[]>(outboxKey(userId)) ?? []
     const cached = read<AppData>(cacheKey(userId))
     // Cópias antigas (antes da Agenda) não têm lembretes nem horários.
@@ -130,11 +141,12 @@ export class OfflineRepository implements DataRepository {
   // ---- Persistência local --------------------------------------------------
 
   private saveOutbox() {
+    if (revoked.has(this.userId)) return
     write(outboxKey(this.userId), this.outbox)
     setSyncState({ queued: this.outbox.length })
   }
   private saveCache() {
-    if (this.cache) write(cacheKey(this.userId), this.cache)
+    if (this.cache && !revoked.has(this.userId)) write(cacheKey(this.userId), this.cache)
   }
 
   private run(op: Op): Promise<void> {

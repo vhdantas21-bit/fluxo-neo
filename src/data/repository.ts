@@ -49,7 +49,10 @@ export class OfflineError extends Error {
 /** Erro causado pela rede (e não por uma recusa do servidor)? */
 export function isNetworkError(e: unknown): boolean {
   if (e instanceof NetworkError) return true
-  if (e instanceof TypeError) return true // fetch rejeitado pelo navegador
   const msg = e instanceof Error ? e.message : String(e)
-  return /failed to fetch|networkerror|load failed|network request failed|fetch failed/i.test(msg)
+  if (/failed to fetch|networkerror|load failed|network request failed|fetch failed/i.test(msg)) return true
+  // Um TypeError qualquer é erro de programação, não de rede (antes ele prendia a
+  // operação na fila para sempre e o app mostrava "Offline" com internet).
+  // Só conta como rede se o navegador estiver mesmo sem conexão.
+  return e instanceof TypeError && typeof navigator !== 'undefined' && !navigator.onLine
 }

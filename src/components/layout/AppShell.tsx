@@ -18,6 +18,7 @@ import { Spinner } from '@/components/ui/misc'
 import { useToast } from '@/components/ui/Toast'
 import { cn } from '@/lib/utils'
 import { useSyncState } from '@/lib/syncState'
+import { useToday } from '@/lib/today'
 import { toggleSidebar, useSidebarCollapsed } from '@/lib/sidebarPref'
 import { Logo, LogoMark } from './Logo'
 import { MOBILE_PRIMARY, NAV } from './nav'
@@ -29,6 +30,8 @@ const isTyping = (el: EventTarget | null) =>
 export function AppShell() {
   const { state, loadError, reload } = useData()
   const sync = useSyncState()
+  // Virada do dia: a página é remontada para "hoje", prazos e destaques recalcularem.
+  const today = useToday()
   // Em erro de carga o preload sai já; no caso normal, sai quando a página montar (HidePreloadOnMount).
   useHidePreload(state === 'error')
   useEffect(() => afterPreload(prefetchAllPages), [])
@@ -88,7 +91,7 @@ export function AppShell() {
               </Button>
             </div>
           ) : (
-            <div key={location.pathname} className="animate-fade-in">
+            <div key={`${location.pathname}|${today}`} className="animate-fade-in">
               <Suspense
                 fallback={
                   <div className="flex h-[60vh] items-center justify-center">

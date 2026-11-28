@@ -1,4 +1,5 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { clearOfflineData } from '@/data/offlineRepository'
 import type { Session, User } from '@supabase/supabase-js'
 import { isSupabaseConfigured, supabase } from '@/lib/supabase'
 
@@ -46,8 +47,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       setSession(data.session)
       setLoading(false)
     })
+    let lastUserId: string | undefined
     const { data } = supabase.auth.onAuthStateChange((event, s) => {
       if (event === 'PASSWORD_RECOVERY') setRecovering(true)
+      // Sessão encerrada (expirou, revogada ou saída noutra aba): a cópia offline
+      // das tarefas não fica no aparelho. Alterações ainda não enviadas ficam
+      // guardadas para quando a mesma pessoa entrar de novo.
+      if (event === 'SIGNED_OUT' && lastUserId) clearOfflineData(lastUserId, { keepQueue: true })
+      lastUserId = s?.user?.id ?? lastUserId
+      if (event === 'SIGNED_OUT') lastUserId = undefined
       setSession(s)
     })
     return () => data.subscription.unsubscribe()
