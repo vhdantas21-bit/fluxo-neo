@@ -15,6 +15,9 @@ import { OfflineError, isNetworkError, type DataRepository } from './repository'
  * - RECUSA do servidor (validação, permissão): a operação sai da fila e o erro
  *   sobe para o DataProvider, que avisa e recarrega o estado real.
  * - Conflitos: a última alteração enviada prevalece (uso pessoal).
+ * - Várias abas: a fila e a cópia vivem no armazenamento do aparelho, que é
+ *   partilhado. Cada aba relê antes de alterar (nunca grava por cima da outra)
+ *   e uma trava (Web Locks) garante que só uma aba envia a fila de cada vez.
  *
  * A cópia e a fila são apagadas ao sair da conta (clearOfflineData).
  */
@@ -30,14 +33,55 @@ type Op =
   | { k: 'saveReminder'; reminder: Reminder }
   | { k: 'deleteReminder'; id: string }
 
+/** Operação na fila, com identificador próprio (para ser retirada sem tocar nas de outras abas). */
+type QueuedOp = Op & { id: string }
+
 const RETRY_MS = 20_000
 const cacheKey = (userId: string) => `fluxo-neo:offline:${userId}:cache`
 const outboxKey = (userId: string) => `fluxo-neo:offline:${userId}:outbox`
+const lockName = (userId: string, what: 'write' | 'flush') => `fluxo-neo:offline:${userId}:${what}`
+
+function newId(): string {
+  return typeof crypto !== 'undefined' && 'randomUUID' in crypto
+    ? crypto.randomUUID()
+    : `${Date.now()}-${Math.random().toString(36).slice(2)}`
+}
+
+/** Executa `fn` com uma trava partilhada por todas as abas (sem suporte: executa direto). */
+function withLock<T>(name: string, fn: () => T | Promise<T>): Promise<T> {
+  const locks = typeof navigator !== 'undefined' ? navigator.locks : undefined
+  if (locks?.request) return locks.request(name, () => fn()) as Promise<T>
+  return Promise.resolve().then(fn)
+}
+
+/** Cópias antigas (antes da Agenda) não têm lembretes nem horários. */
+function normalize(d: AppData): AppData {
+  return {
+    ...d,
+    reminders: d.reminders ?? [],
+    tasks: d.tasks.map((t) => ({ ...t, startTime: t.startTime ?? null, endTime: t.endTime ?? null })),
+  }
+}
 
 function read<T>(key: string): T | null {
   try {
     const raw = localStorage.getItem(key)
     return raw ? (JSON.parse(raw) as T) : null
+  } catch {
+    return null
+  }
+}
+/** Como `read`, mas distingue "não existe" (null) de "armazenamento inacessível" (undefined). */
+function readStored<T>(key: string): T | null | undefined {
+  let raw: string | null
+  try {
+    raw = localStorage.getItem(key)
+  } catch {
+    return undefined
+  }
+  if (!raw) return null
+  try {
+    return JSON.parse(raw) as T
   } catch {
     return null
   }
@@ -50,7 +94,6 @@ function write(key: string, value: unknown) {
   }
 }
 
-/** Apaga a cópia local e a fila de um usuário (ao sair da conta). */
 /** Usuários cujos dados locais foram apagados: a instância ainda montada não grava mais nada. */
 const revoked = new Set<string>()
 
@@ -120,7 +163,9 @@ function apply(d: AppData, op: Op): AppData {
 
 export class OfflineRepository implements DataRepository {
   readonly kind = 'supabase' as const
-  private outbox: Op[]
+  /** Espelho da fila; a verdade é a que está guardada (partilhada entre abas). */
+  private outbox: QueuedOp[]
+  /** Espelho da cópia, para quando o armazenamento estiver bloqueado. */
   private cache: AppData | null
   private chain: Promise<unknown> = Promise.resolve()
 
@@ -129,24 +174,47 @@ export class OfflineRepository implements DataRepository {
     private readonly userId: string,
   ) {
     revoked.delete(userId) // entrou de novo: volta a guardar a cópia
-    this.outbox = read<Op[]>(outboxKey(userId)) ?? []
-    const cached = read<AppData>(cacheKey(userId))
-    // Cópias antigas (antes da Agenda) não têm lembretes nem horários.
-    this.cache = cached
-      ? { ...cached, reminders: cached.reminders ?? [], tasks: cached.tasks.map((t) => ({ ...t, startTime: t.startTime ?? null, endTime: t.endTime ?? null })) }
-      : null
+    this.outbox = this.readOutbox()
+    this.cache = this.readCache()
     setSyncState({ queued: this.outbox.length })
   }
 
-  // ---- Persistência local --------------------------------------------------
+  // ---- Persistência local (sempre relida: outra aba pode ter mudado) --------
 
-  private saveOutbox() {
-    if (revoked.has(this.userId)) return
-    write(outboxKey(this.userId), this.outbox)
+  private readOutbox(): QueuedOp[] {
+    const raw = readStored<(Op & { id?: string })[]>(outboxKey(this.userId))
+    if (raw === undefined) return revoked.has(this.userId) ? [] : (this.outbox ?? []) // armazenamento bloqueado: só memória
+    if (!raw) return [] // nenhuma fila (ou apagada por outra aba ao sair)
+    let migrated = false
+    const list = raw.map((o) => {
+      if (o.id) return o as QueuedOp
+      migrated = true // filas gravadas antes desta versão não tinham id
+      return { ...o, id: newId() } as QueuedOp
+    })
+    if (migrated && !revoked.has(this.userId)) write(outboxKey(this.userId), list)
+    return list
+  }
+  private writeOutbox(list: QueuedOp[]) {
+    this.outbox = list
+    if (!revoked.has(this.userId)) write(outboxKey(this.userId), list)
+    setSyncState({ queued: list.length })
+  }
+  /** Relê a fila guardada e atualiza o indicador. */
+  private refresh(): QueuedOp[] {
+    this.outbox = this.readOutbox()
     setSyncState({ queued: this.outbox.length })
+    return this.outbox
+  }
+  private readCache(): AppData | null {
+    const cached = readStored<AppData>(cacheKey(this.userId))
+    if (cached === undefined) return revoked.has(this.userId) ? null : (this.cache ?? null)
+    return cached ? normalize(cached) : null
   }
   private saveCache() {
     if (this.cache && !revoked.has(this.userId)) write(cacheKey(this.userId), this.cache)
+  }
+  private removeQueued(id: string) {
+    return withLock(lockName(this.userId, 'write'), () => this.writeOutbox(this.readOutbox().filter((o) => o.id !== id)))
   }
 
   private run(op: Op): Promise<void> {
@@ -175,46 +243,50 @@ export class OfflineRepository implements DataRepository {
   /**
    * Envia a fila, uma operação de cada vez e sempre pela ordem. Devolve quantas
    * foram enviadas. Para (sem erro) ao primeiro problema de rede; uma recusa do
-   * servidor descarta a operação e é lançada.
+   * servidor descarta a operação e é lançada. Só uma aba envia de cada vez: a
+   * outra, quando chega a vez dela, relê a fila e já a encontra vazia.
    */
   flush(): Promise<number> {
-    const p = this.chain.then(async () => {
-      let sent = 0
-      while (this.outbox.length) {
-        if (!navigator.onLine) {
-          setSyncState({ online: false })
-          return sent
-        }
-        const op = this.outbox[0]
-        try {
-          await this.run(op)
-        } catch (e) {
-          if (isNetworkError(e)) {
+    const p = this.chain.then(() =>
+      withLock(lockName(this.userId, 'flush'), async () => {
+        let sent = 0
+        for (;;) {
+          const op = this.refresh()[0]
+          if (!op) return sent
+          if (!navigator.onLine) {
             setSyncState({ online: false })
             return sent
           }
-          this.outbox.shift()
-          this.saveOutbox()
-          throw e
+          try {
+            await this.run(op)
+          } catch (e) {
+            if (isNetworkError(e)) {
+              setSyncState({ online: false })
+              return sent
+            }
+            await this.removeQueued(op.id)
+            throw e
+          }
+          await this.removeQueued(op.id)
+          setSyncState({ online: true })
+          sent++
         }
-        this.outbox.shift()
-        this.saveOutbox()
-        setSyncState({ online: true })
-        sent++
-      }
-      return sent
-    })
+      }),
+    )
     this.chain = p.catch(() => undefined)
     return p
   }
 
   private async enqueue(op: Op) {
-    this.outbox.push(op)
-    this.saveOutbox()
-    if (this.cache) {
-      this.cache = apply(this.cache, op)
-      this.saveCache()
-    }
+    await withLock(lockName(this.userId, 'write'), () => {
+      // Acrescenta à fila e à cópia ATUAIS (relidas), nunca à versão desta aba.
+      this.writeOutbox([...this.readOutbox(), { ...op, id: newId() }])
+      const base = this.readCache()
+      if (base) {
+        this.cache = apply(base, op)
+        this.saveCache()
+      }
+    })
     await this.flush()
   }
 
@@ -224,8 +296,12 @@ export class OfflineRepository implements DataRepository {
     // Antes de ler do servidor, tenta enviar o que ficou pendente; se ainda
     // houver fila (sem rede), a verdade é a cópia local.
     await this.flush().catch(() => undefined)
-    if (this.outbox.length) {
-      if (this.cache) return this.cache
+    const queued = this.refresh()
+    if (queued.length) {
+      // Reaplica a fila sobre a cópia (idempotente): mesmo que uma aba antiga
+      // tenha gravado uma cópia desatualizada, nada do que está na fila some.
+      const base = this.readCache()
+      if (base) return (this.cache = queued.reduce(apply, base))
       throw new OfflineError()
     }
     try {
@@ -237,7 +313,8 @@ export class OfflineRepository implements DataRepository {
     } catch (e) {
       if (!isNetworkError(e)) throw e
       setSyncState({ online: false })
-      if (this.cache) return this.cache
+      const base = this.readCache()
+      if (base) return (this.cache = base)
       throw new OfflineError()
     }
   }
@@ -282,10 +359,20 @@ export class OfflineRepository implements DataRepository {
     const onOnline = () => void retry(true)
     window.addEventListener('online', onOnline)
     const timer = window.setInterval(() => {
-      if (this.outbox.length) void retry(false)
+      if (this.refresh().length) void retry(false)
     }, RETRY_MS)
 
+    // Outra aba mexeu na fila ou na cópia. Sem rede (ou com fila pendente) o
+    // servidor não avisa, então esta aba recarrega da cópia partilhada.
+    const onStorage = (e: StorageEvent) => {
+      if (e.key === outboxKey(this.userId)) this.refresh()
+      else if (e.key !== cacheKey(this.userId)) return
+      if (!navigator.onLine || this.outbox.length) onRemoteChange()
+    }
+    window.addEventListener('storage', onStorage)
+
     return () => {
+      window.removeEventListener('storage', onStorage)
       window.removeEventListener('online', onOnline)
       window.clearInterval(timer)
       unsubscribe()
