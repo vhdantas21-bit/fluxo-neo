@@ -21,6 +21,23 @@ function AuthLayout({ title, subtitle, children, footer }: { title: string; subt
           {children}
         </div>
         {footer && <div className="mt-6 text-center text-sm text-fg-subtle">{footer}</div>}
+        <p className="mt-4 text-center text-xs text-fg-subtle">
+          <Link to="/privacidade" className="hover:text-fg">
+            Privacidade
+          </Link>
+          <span className="mx-2" aria-hidden>
+            ·
+          </span>
+          <Link to="/termos" className="hover:text-fg">
+            Termos
+          </Link>
+          <span className="mx-2" aria-hidden>
+            ·
+          </span>
+          <a href="mailto:fluxoneosupport@gmail.com" className="hover:text-fg">
+            Suporte
+          </a>
+        </p>
       </div>
     </div>
   )
@@ -234,6 +251,17 @@ export function RegisterPage() {
         <Button type="submit" variant="primary" loading={loading} className="w-full">
           Criar conta
         </Button>
+        <p className="text-center text-xs leading-relaxed text-fg-subtle">
+          Ao criar a conta, com email ou com o Google, você concorda com os{' '}
+          <Link to="/termos" className="text-primary-text hover:underline">
+            Termos de Uso
+          </Link>{' '}
+          e a{' '}
+          <Link to="/privacidade" className="text-primary-text hover:underline">
+            Política de Privacidade
+          </Link>
+          .
+        </p>
       </form>
     </AuthLayout>
   )

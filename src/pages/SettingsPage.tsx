@@ -2,6 +2,7 @@ import { useRef, useState, type ChangeEvent, type FormEvent } from 'react'
 import { Camera, Check, Download, HardDrive, LogOut, Plus, Trash, Upload } from 'lucide-react'
 import { useAuth } from '@/auth/AuthProvider'
 import { useSafeSignOut } from '@/auth/useSafeSignOut'
+import { Link } from 'react-router-dom'
 import { Avatar, useAvatarPicker, useAvatarSrc, useDisplayName } from '@/components/profile/Avatar'
 import { Button } from '@/components/ui/Button'
 import { Field, Input, Select } from '@/components/ui/Form'
@@ -290,6 +291,17 @@ export function SettingsPage() {
               {data.tasks.length} tarefas · {data.projects.length} projetos · armazenamento: {repoKind === 'local' ? 'navegador' : 'Supabase'}
             </span>
           </div>
+          <p className="mt-4 flex flex-wrap gap-x-4 gap-y-1 border-t border-line pt-4 text-xs text-fg-subtle">
+            <Link to="/privacidade" className="hover:text-fg">
+              Política de Privacidade
+            </Link>
+            <Link to="/termos" className="hover:text-fg">
+              Termos de Uso
+            </Link>
+            <a href="mailto:fluxoneosupport@gmail.com" className="hover:text-fg">
+              Suporte: fluxoneosupport@gmail.com
+            </a>
+          </p>
         </Card>
 
         <Card>

@@ -28,6 +28,8 @@ import {
   StatsPage,
   WeekSummaryPage,
   AgendaPage,
+  PrivacyPage,
+  TermsPage,
   prefetchRoute,
 } from '@/pages/lazyPages'
 
@@ -48,8 +50,21 @@ export default function App() {
   )
 }
 
+/** Páginas públicas: abrem com ou sem conta (o Google e a LGPD exigem que sejam acessíveis a todos). */
+const PUBLIC_PAGES: Record<string, ReactNode> = { '/privacidade': <PrivacyPage />, '/termos': <TermsPage /> }
+
 function AppRoutes() {
   const { mode, loading, session, recovering } = useAuth()
+  const { pathname } = useLocation()
+  const publicPage = PUBLIC_PAGES[pathname.replace(/\/+$/, '') || '/']
+
+  if (publicPage)
+    return (
+      <Suspense fallback={<FullScreenSpinner />}>
+        {publicPage}
+        <HidePreloadOnMount />
+      </Suspense>
+    )
 
   if (loading)
     return (
@@ -126,7 +141,10 @@ function Workspace({ children }: { children: ReactNode }) {
   const { mode, user } = useAuth()
   const userId = user?.id
   const repo = useMemo(
-    () => (mode === 'supabase' && supabase && userId ? new OfflineRepository(new SupabaseRepository(supabase, userId), userId) : new LocalRepository()),
+    () =>
+      mode === 'supabase' && supabase && userId
+        ? new OfflineRepository(new SupabaseRepository(supabase, userId), userId)
+        : new LocalRepository(),
     [mode, userId],
   )
   return (

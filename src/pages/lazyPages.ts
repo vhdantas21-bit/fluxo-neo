@@ -17,6 +17,7 @@ const loaders = {
   search: () => import('./SearchPage'),
   notFound: () => import('./NotFoundPage'),
   auth: () => import('./AuthPages'),
+  legal: () => import('./LegalPages'),
 }
 
 type Loaders = typeof loaders
@@ -42,6 +43,8 @@ export const LoginPage = page('auth', 'LoginPage')
 export const RegisterPage = page('auth', 'RegisterPage')
 export const ForgotPasswordPage = page('auth', 'ForgotPasswordPage')
 export const ResetPasswordPage = page('auth', 'ResetPasswordPage')
+export const PrivacyPage = page('legal', 'PrivacyPage')
+export const TermsPage = page('legal', 'TermsPage')
 
 const ROUTES: [RegExp, keyof Loaders][] = [
   [/^\/$/, 'dashboard'],
@@ -55,6 +58,7 @@ const ROUTES: [RegExp, keyof Loaders][] = [
   [/^\/configuracoes\/?$/, 'settings'],
   [/^\/pesquisa\/?$/, 'search'],
   [/^\/(entrar|cadastro|recuperar-senha|redefinir-senha)\/?$/, 'auth'],
+  [/^\/(privacidade|termos)\/?$/, 'legal'],
 ]
 
 /** Começa a baixar a página do endereço atual já na abertura, em paralelo com login e dados. */
@@ -67,7 +71,7 @@ export function prefetchRoute(pathname: string) {
 export function prefetchAllPages() {
   const run = () => {
     for (const key of Object.keys(loaders) as (keyof Loaders)[]) {
-      if (key !== 'auth') void loaders[key]().catch(() => undefined)
+      if (key !== 'auth' && key !== 'legal') void loaders[key]().catch(() => undefined)
     }
   }
   if (typeof window.requestIdleCallback === 'function') window.requestIdleCallback(run, { timeout: 4000 })
