@@ -35,6 +35,8 @@ function translateAuthError(message: string): string {
   if (m.includes('fetch')) return 'Sem conexão com o servidor. Verifique sua internet.'
   if (m.includes('provider is not enabled') || m.includes('unsupported provider')) return 'Entrar com o Google ainda não está disponível.'
   if (m.includes('access_denied') || m.includes('access denied')) return 'O acesso pelo Google foi cancelado.'
+  if (m.includes('exchange external code') || m.includes('server_error'))
+    return 'Não foi possível concluir a entrada com o Google. Tente de novo em instantes ou entre com email e senha.'
   return message
 }
 
