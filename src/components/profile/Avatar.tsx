@@ -17,6 +17,18 @@ export function useDisplayName(): string {
   )
 }
 
+/**
+ * Foto a mostrar: a escolhida no app; sem ela, a da conta Google (quem entrou
+ * com o Google já aparece com a própria foto).
+ */
+export function useAvatarSrc(): string | null {
+  const { data } = useData()
+  const { user } = useAuth()
+  const meta = user?.user_metadata as { avatar_url?: unknown; picture?: unknown } | undefined
+  const google = typeof meta?.avatar_url === 'string' ? meta.avatar_url : typeof meta?.picture === 'string' ? meta.picture : null
+  return data.profile.avatar ?? (google && /^https:\/\//.test(google) ? google : null)
+}
+
 interface AvatarProps {
   src: string | null
   name: string
@@ -26,6 +38,8 @@ interface AvatarProps {
 /** Foto de perfil redonda; sem foto mostra as iniciais ou um ícone. */
 export function Avatar({ src, name, className }: AvatarProps) {
   const letters = initials(name)
+  const [broken, setBroken] = useState<string | null>(null)
+  if (src && broken === src) src = null // foto externa que não carregou: iniciais
   return (
     <span
       className={cn(
@@ -35,7 +49,14 @@ export function Avatar({ src, name, className }: AvatarProps) {
       )}
     >
       {src ? (
-        <img src={src} alt={name ? `Foto de ${name}` : 'Foto de perfil'} className="h-full w-full object-cover" draggable={false} />
+        <img
+          src={src}
+          alt={name ? `Foto de ${name}` : 'Foto de perfil'}
+          className="h-full w-full object-cover"
+          draggable={false}
+          referrerPolicy="no-referrer"
+          onError={() => setBroken(src)}
+        />
       ) : letters ? (
         <span aria-hidden className="text-[0.4em] leading-none">{letters}</span>
       ) : (
@@ -103,8 +124,8 @@ const PHOTO_SIZE = {
  * Usada no destaque do Início e no cabeçalho do Meu quadro, para ficarem iguais.
  */
 export function ProfilePhotoButton({ size = 'lg', className }: { size?: keyof typeof PHOTO_SIZE; className?: string }) {
-  const { data } = useData()
   const name = useDisplayName()
+  const avatarSrc = useAvatarSrc()
   const picker = useAvatarPicker()
   const s = PHOTO_SIZE[size]
   return (
@@ -122,7 +143,7 @@ export function ProfilePhotoButton({ size = 'lg', className }: { size?: keyof ty
         aria-label={picker.hasPhoto ? 'Trocar foto de perfil' : 'Adicionar foto de perfil'}
         title={picker.hasPhoto ? 'Trocar foto' : 'Adicionar foto'}
       >
-        <Avatar src={data.profile.avatar} name={name} className={s.avatar} />
+        <Avatar src={avatarSrc} name={name} className={s.avatar} />
         <span className="absolute inset-0 flex items-center justify-center rounded-full bg-black/55 text-white opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
           {picker.busy ? (
             <span className="h-5 w-5 animate-spin rounded-full border-2 border-white border-t-transparent" aria-hidden />

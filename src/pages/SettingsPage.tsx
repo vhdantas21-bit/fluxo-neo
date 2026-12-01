@@ -2,7 +2,7 @@ import { useRef, useState, type ChangeEvent, type FormEvent } from 'react'
 import { Camera, Check, Download, HardDrive, LogOut, Plus, Trash, Upload } from 'lucide-react'
 import { useAuth } from '@/auth/AuthProvider'
 import { useSafeSignOut } from '@/auth/useSafeSignOut'
-import { Avatar, useAvatarPicker, useDisplayName } from '@/components/profile/Avatar'
+import { Avatar, useAvatarPicker, useAvatarSrc, useDisplayName } from '@/components/profile/Avatar'
 import { Button } from '@/components/ui/Button'
 import { Field, Input, Select } from '@/components/ui/Form'
 import { Card, PageHeader } from '@/components/ui/misc'
@@ -24,6 +24,7 @@ export function SettingsPage() {
   const confirm = useConfirm()
   const toast = useToast()
   const displayName = useDisplayName()
+  const avatarSrc = useAvatarSrc()
   const avatarPicker = useAvatarPicker()
   const [name, setName] = useState(data.profile.displayName || displayName)
   const [newCat, setNewCat] = useState('')
@@ -112,7 +113,7 @@ export function SettingsPage() {
               className="group relative flex shrink-0 rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-text"
               aria-label={avatarPicker.hasPhoto ? 'Trocar foto de perfil' : 'Adicionar foto de perfil'}
             >
-              <Avatar src={data.profile.avatar} name={displayName} className="h-20 w-20 text-[40px]" />
+              <Avatar src={avatarSrc} name={displayName} className="h-20 w-20 text-[40px]" />
               <span className="absolute inset-0 flex items-center justify-center rounded-full bg-black/55 text-white opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100">
                 <Camera size={20} aria-hidden />
               </span>

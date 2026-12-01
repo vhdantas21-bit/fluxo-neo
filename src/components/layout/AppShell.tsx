@@ -3,7 +3,7 @@ import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-do
 import { Check, CloudOff, Ellipsis, HardDrive, LoaderCircle, LogOut, PanelLeftClose, PanelLeftOpen, RefreshCw } from 'lucide-react'
 import { useAuth } from '@/auth/AuthProvider'
 import { useSafeSignOut } from '@/auth/useSafeSignOut'
-import { Avatar, useDisplayName } from '@/components/profile/Avatar'
+import { Avatar, useAvatarSrc, useDisplayName } from '@/components/profile/Avatar'
 import { useData } from '@/store/DataProvider'
 import { useTaskModal } from '@/components/tasks/TaskModalProvider'
 import { Button } from '@/components/ui/Button'
@@ -290,8 +290,8 @@ function SyncStatus({ pending: writing, local }: { pending: number; local: boole
 function Sidebar() {
   const { mode, user } = useAuth()
   const safeSignOut = useSafeSignOut()
-  const { data } = useData()
   const name = useDisplayName()
+  const avatarSrc = useAvatarSrc()
   const collapsed = useSidebarCollapsed()
 
   return (
@@ -367,7 +367,7 @@ function Sidebar() {
           ) : (
             <div className={cn('flex items-center', collapsed ? 'flex-col gap-1.5' : 'gap-2.5')}>
               <Link to="/configuracoes" className="flex shrink-0 rounded-full" aria-label="Editar perfil" title="Editar perfil">
-                <Avatar src={data.profile.avatar} name={name} className="h-9 w-9 text-[18px]" />
+                <Avatar src={avatarSrc} name={name} className="h-9 w-9 text-[18px]" />
               </Link>
               {!collapsed && (
                 <span className="min-w-0 flex-1">

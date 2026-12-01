@@ -13,6 +13,11 @@ interface AuthApi {
   recovering: boolean
   signIn: (email: string, password: string) => Promise<void>
   signUp: (email: string, password: string, name: string) => Promise<{ needsConfirmation: boolean }>
+  /** Leva à tela do Google; ao voltar, a sessão é criada sozinha. */
+  signInWithGoogle: () => Promise<void>
+  /** Erro devolvido pelo Google/Supabase ao voltar para o app (ex.: acesso negado). */
+  oauthError: string | null
+  clearOAuthError: () => void
   sendPasswordReset: (email: string) => Promise<void>
   updatePassword: (password: string) => Promise<void>
   signOut: () => Promise<void>
@@ -28,8 +33,24 @@ function translateAuthError(message: string): string {
   if (m.includes('password should be')) return 'A senha deve ter pelo menos 8 caracteres.'
   if (m.includes('rate limit')) return 'Muitas tentativas. Aguarde um pouco e tente novamente.'
   if (m.includes('fetch')) return 'Sem conexão com o servidor. Verifique sua internet.'
+  if (m.includes('provider is not enabled') || m.includes('unsupported provider')) return 'Entrar com o Google ainda não está disponível.'
+  if (m.includes('access_denied') || m.includes('access denied')) return 'O acesso pelo Google foi cancelado.'
   return message
 }
+
+/**
+ * Lido uma única vez, ao abrir o app: se o retorno do Google trouxe um erro, a
+ * rota ainda nem redirecionou para /entrar (o que apagaria os parâmetros).
+ */
+function readOAuthError(): string | null {
+  if (typeof window === 'undefined') return null
+  const params = new URLSearchParams(window.location.search)
+  const hash = new URLSearchParams(window.location.hash.slice(1))
+  const err = params.get('error_description') ?? hash.get('error_description') ?? params.get('error') ?? hash.get('error')
+  if (!err) return null
+  return translateAuthError(err.replace(/\+/g, ' '))
+}
+const initialOAuthError = readOAuthError()
 
 function db() {
   if (!supabase) throw new Error('O Supabase não está configurado.')
@@ -40,6 +61,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(null)
   const [loading, setLoading] = useState(isSupabaseConfigured)
   const [recovering, setRecovering] = useState(false)
+  const [oauthError, setOAuthError] = useState<string | null>(initialOAuthError)
 
   useEffect(() => {
     if (!supabase) return
@@ -81,6 +103,16 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (error) throw new Error(translateAuthError(error.message))
         return { needsConfirmation: !data.session }
       },
+      async signInWithGoogle() {
+        const { error } = await db().auth.signInWithOAuth({
+          provider: 'google',
+          // select_account: deixa escolher a conta Google mesmo já tendo uma aberta.
+          options: { redirectTo: `${window.location.origin}/`, queryParams: { prompt: 'select_account' } },
+        })
+        if (error) throw new Error(translateAuthError(error.message))
+      },
+      oauthError,
+      clearOAuthError: () => setOAuthError(null),
       async sendPasswordReset(email) {
         const { error } = await db().auth.resetPasswordForEmail(email, {
           redirectTo: `${window.location.origin}/redefinir-senha`,
@@ -97,7 +129,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         if (error) throw new Error(translateAuthError(error.message))
       },
     }),
-    [loading, session, recovering],
+    [loading, session, recovering, oauthError],
   )
 
   return <AuthContext.Provider value={api}>{children}</AuthContext.Provider>

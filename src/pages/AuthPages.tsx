@@ -1,4 +1,4 @@
-import { useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { MailCheck } from 'lucide-react'
 import { useAuth } from '@/auth/AuthProvider'
@@ -35,11 +35,80 @@ function FormError({ message }: { message: string | null }) {
   )
 }
 
+/** "G" oficial do Google, nas cores da marca (as diretrizes do Google pedem o logotipo intacto). */
+function GoogleLogo() {
+  return (
+    <svg viewBox="0 0 48 48" className="h-[18px] w-[18px]" aria-hidden>
+      <path
+        fill="#EA4335"
+        d="M24 9.5c3.54 0 6.71 1.22 9.21 3.6l6.85-6.85C35.9 2.38 30.47 0 24 0 14.62 0 6.51 5.38 2.56 13.22l7.98 6.19C12.43 13.72 17.74 9.5 24 9.5z"
+      />
+      <path
+        fill="#4285F4"
+        d="M46.98 24.55c0-1.57-.15-3.09-.38-4.55H24v9.02h12.94c-.58 2.96-2.26 5.48-4.78 7.18l7.73 6c4.51-4.18 7.09-10.36 7.09-17.65z"
+      />
+      <path
+        fill="#FBBC05"
+        d="M10.53 28.59c-.48-1.45-.76-2.99-.76-4.59s.27-3.14.76-4.59l-7.98-6.19C.92 16.46 0 20.12 0 24c0 3.88.92 7.54 2.56 10.78l7.97-6.19z"
+      />
+      <path
+        fill="#34A853"
+        d="M24 48c6.48 0 11.93-2.13 15.89-5.81l-7.73-6c-2.15 1.45-4.92 2.3-8.16 2.3-6.26 0-11.57-4.22-13.47-9.91l-7.98 6.19C6.51 42.62 14.62 48 24 48z"
+      />
+    </svg>
+  )
+}
+
+/** Botão "Continuar com o Google" + divisória "ou com email". */
+function GoogleSignIn({ onError }: { onError: (message: string | null) => void }) {
+  const { signInWithGoogle } = useAuth()
+  const [loading, setLoading] = useState(false)
+  const go = async () => {
+    onError(null)
+    setLoading(true)
+    try {
+      await signInWithGoogle() // sai do app para a página do Google
+    } catch (err) {
+      onError(errorMessage(err))
+      setLoading(false)
+    }
+  }
+  return (
+    <>
+      <button
+        type="button"
+        onClick={go}
+        disabled={loading}
+        aria-busy={loading}
+        className="flex h-10 w-full items-center justify-center gap-2.5 rounded-lg border border-line bg-surface-2 text-sm font-medium text-fg transition-colors hover:border-fg/25 hover:bg-fg/5 focus-visible:ring-2 focus-visible:ring-primary/60 focus-visible:outline-none disabled:opacity-60"
+      >
+        {loading ? <span className="h-4 w-4 animate-spin rounded-full border-2 border-fg/25 border-t-fg" aria-hidden /> : <GoogleLogo />}
+        Continuar com o Google
+      </button>
+      <div className="my-5 flex items-center gap-3 text-xs text-fg-subtle" role="separator">
+        <span className="h-px flex-1 bg-line" />
+        ou com email
+        <span className="h-px flex-1 bg-line" />
+      </div>
+    </>
+  )
+}
+
+/** Erro trazido do retorno do Google (mostrado uma vez). */
+function useOAuthErrorOnce(): [string | null, (m: string | null) => void] {
+  const { oauthError, clearOAuthError } = useAuth()
+  const [error, setError] = useState<string | null>(oauthError)
+  useEffect(() => {
+    if (oauthError) clearOAuthError()
+  }, [oauthError, clearOAuthError])
+  return [error, setError]
+}
+
 export function LoginPage() {
   const { signIn } = useAuth()
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useOAuthErrorOnce()
   const [loading, setLoading] = useState(false)
 
   const submit = async (e: FormEvent) => {
@@ -70,12 +139,19 @@ export function LoginPage() {
         </>
       }
     >
+      <GoogleSignIn onError={setError} />
       <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
         <Field label="Email" htmlFor="email">
           <Input id="email" type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} autoFocus />
         </Field>
         <Field label="Senha" htmlFor="password">
-          <Input id="password" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} />
+          <Input
+            id="password"
+            type="password"
+            autoComplete="current-password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+          />
         </Field>
         <div className="-mt-1 text-right">
           <Link to="/recuperar-senha" className="text-[13px] text-primary-text hover:underline">
@@ -96,7 +172,7 @@ export function RegisterPage() {
   const [name, setName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
-  const [error, setError] = useState<string | null>(null)
+  const [error, setError] = useOAuthErrorOnce()
   const [loading, setLoading] = useState(false)
   const [sent, setSent] = useState(false)
 
@@ -143,6 +219,7 @@ export function RegisterPage() {
         </>
       }
     >
+      <GoogleSignIn onError={setError} />
       <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
         <Field label="Nome" htmlFor="name">
           <Input id="name" autoComplete="name" value={name} maxLength={80} onChange={(e) => setName(e.target.value)} autoFocus />
@@ -252,7 +329,14 @@ export function ResetPasswordPage() {
     <AuthLayout title="Nova senha" subtitle="Escolha uma senha nova para sua conta.">
       <form onSubmit={submit} className="flex flex-col gap-4" noValidate>
         <Field label="Nova senha" htmlFor="password" hint="Mínimo de 8 caracteres.">
-          <Input id="password" type="password" autoComplete="new-password" value={password} onChange={(e) => setPassword(e.target.value)} autoFocus />
+          <Input
+            id="password"
+            type="password"
+            autoComplete="new-password"
+            value={password}
+            onChange={(e) => setPassword(e.target.value)}
+            autoFocus
+          />
         </Field>
         <Field label="Confirmar senha" htmlFor="confirm">
           <Input id="confirm" type="password" autoComplete="new-password" value={confirm} onChange={(e) => setConfirm(e.target.value)} />
