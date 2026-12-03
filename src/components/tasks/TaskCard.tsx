@@ -1,11 +1,12 @@
 import { forwardRef, type CSSProperties, type HTMLAttributes } from 'react'
-import { Archive, ArrowRight, Copy, ListChecks, Ellipsis, Pencil, Repeat, StickyNote, Trash } from 'lucide-react'
+import { Archive, ArrowRight, Copy, ListChecks, Ellipsis, Pencil, Repeat, StickyNote, Sun, SunDim, Trash } from 'lucide-react'
 import { describeRecurrence } from '@/lib/recurrence'
 import { Menu, type MenuItem } from '@/components/ui/Menu'
 import { useData } from '@/store/DataProvider'
 import { ALL_STATUSES, STATUS_LABEL, type Task, type TaskStatus } from '@/types'
 import { isOverdue } from '@/lib/dates'
 import { cn } from '@/lib/utils'
+import { useToday } from '@/lib/today'
 import { ColorDot, DueChip, PriorityBadge, StatusBadge } from './TaskBits'
 import { useTaskActions } from './useTaskActions'
 
@@ -33,7 +34,9 @@ export const TaskCard = forwardRef<HTMLDivElement, TaskCardProps>(function TaskC
   { task, onOpen, showStatusSelect = 'mobile', showStatus, hideProject, dragging, overlay, className, style, onKeyDown, ...rest },
   ref,
 ) {
-  const { data, moveTask, duplicateTask, archiveTasks } = useData()
+  const { data, moveTask, duplicateTask, archiveTasks, setMyDay } = useData()
+  const today = useToday()
+  const inMyDay = task.myDay === today
   const { confirmDelete } = useTaskActions()
   const project = task.projectId && !hideProject ? data.projects.find((p) => p.id === task.projectId) : undefined
   const category = task.categoryId ? data.categories.find((c) => c.id === task.categoryId) : undefined
@@ -77,6 +80,9 @@ export const TaskCard = forwardRef<HTMLDivElement, TaskCardProps>(function TaskC
             items={[
               { label: 'Editar', icon: <Pencil />, onSelect: () => onOpen?.() },
               { label: 'Duplicar', icon: <Copy />, onSelect: () => duplicateTask(task.id) },
+              inMyDay
+                ? { label: 'Tirar do Meu dia', icon: <SunDim />, onSelect: () => setMyDay([task.id], null) }
+                : { label: 'Adicionar ao Meu dia', icon: <Sun />, onSelect: () => setMyDay([task.id], today), disabled: task.status === 'done' },
               'separator',
               ...moveItems,
               'separator',
@@ -107,6 +113,9 @@ export const TaskCard = forwardRef<HTMLDivElement, TaskCardProps>(function TaskC
           task.status === 'done' && 'text-fg-muted',
         )}
       >
+        {inMyDay && task.status !== 'done' && (
+          <Sun size={13} className="mr-1 inline-block -translate-y-px text-ember-fg" aria-label="No Meu dia" />
+        )}
         {task.title}
       </p>
 

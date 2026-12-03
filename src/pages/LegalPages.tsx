@@ -9,7 +9,7 @@ import { Logo } from '@/components/layout/Logo'
  * Ao mudar o texto, atualize UPDATED_AT.
  */
 
-const UPDATED_AT = '1 de dezembro de 2026'
+const UPDATED_AT = '3 de dezembro de 2026'
 const SUPPORT_EMAIL = 'fluxoneosupport@gmail.com'
 const DEV_SITE = 'https://neo-digital-studio.vhdantas21.chatgpt.site/'
 
@@ -134,7 +134,7 @@ export function PrivacyPage() {
       <h2>5. Dados guardados no seu aparelho</h2>
       <p>
         Para o app abrir rápido e funcionar sem internet, o navegador guarda no seu aparelho a sua sessão, uma cópia das suas tarefas e as
-        alterações ainda não enviadas, além de preferências como tema e menu recolhido. Não usamos cookies de rastreamento. Ao sair da
+        alterações ainda não enviadas, além de preferências como tema, menu recolhido e se as notificações estão ligadas. Não usamos cookies de rastreamento. Ao sair da
         conta, a cópia das tarefas é apagada deste aparelho.
       </p>
 
@@ -147,7 +147,7 @@ export function PrivacyPage() {
 
       <h2>7. Por quanto tempo guardamos</h2>
       <p>
-        Enquanto a sua conta existir. Se pedir a exclusão, apagamos a conta e tudo o que você criou em até 30 dias, exceto o que a lei nos
+        Enquanto a sua conta existir. Ao excluir a conta em Configurações, ela e tudo o que você criou são apagados na hora; se preferir pedir por email, apagamos em até 30 dias, exceto o que a lei nos
         obrigue a manter por mais tempo (por exemplo, registros de acesso, guardados por até 6 meses pelo Marco Civil da Internet).
       </p>
 
@@ -159,7 +159,9 @@ export function PrivacyPage() {
         <li>
           levar seus dados para outro serviço — em <strong>Configurações → Exportar dados</strong> você baixa tudo em um arquivo;
         </li>
-        <li>pedir a exclusão da conta e dos dados;</li>
+        <li>
+          excluir a conta e os dados — direto em <strong>Configurações → Excluir conta</strong>, ou pedindo por email;
+        </li>
         <li>saber com quem compartilhamos e revogar o acesso pelo Google (na sua conta Google, em “Apps conectados”).</li>
       </ul>
       <p>
@@ -237,7 +239,7 @@ export function TermsPage() {
 
       <h2>7. Encerrar a conta</h2>
       <p>
-        Você pode parar de usar o app quando quiser e pedir a exclusão da conta e dos dados pelo email <Mail />.
+        Você pode parar de usar o app quando quiser e excluir a conta e todos os dados em <strong>Configurações → Excluir conta</strong> (ou pedir pelo email <Mail />).
       </p>
 
       <h2>8. Mudanças nos termos</h2>

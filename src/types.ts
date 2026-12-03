@@ -37,6 +37,8 @@ export interface Task {
   projectId: string | null
   categoryId: string | null
   notes: string
+  /** Dia em que a tarefa foi posta no "Meu dia" (lista do dia). null/ausente = fora dele. */
+  myDay?: DateOnly | null
   /** Repetição: ao concluir, a próxima ocorrência é criada em A Fazer. null = não repete. */
   recurrence: Recurrence | null
   /** Ordem dentro da coluna (menor = mais acima). */

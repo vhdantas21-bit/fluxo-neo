@@ -14,6 +14,7 @@ import { PALETTE_SWATCHES } from '@/types'
 import { errorMessage, pluralize } from '@/lib/utils'
 import { ImportError, planImport } from '@/lib/importData'
 import { Keys, ShortcutList } from '@/components/ShortcutsDialog'
+import { DeleteAccountCard, NotificationsCard } from '@/components/settings/SettingsCards'
 
 
 export function SettingsPage() {
@@ -168,6 +169,8 @@ export function SettingsPage() {
           </Field>
         </Card>
 
+        <NotificationsCard />
+
         <Card>
           <h2 className="mb-4 text-sm font-semibold">Categorias</h2>
           <form onSubmit={addCategory} className="mb-4 flex gap-2">
@@ -303,6 +306,8 @@ export function SettingsPage() {
             </a>
           </p>
         </Card>
+
+        {mode === 'supabase' && <DeleteAccountCard onExport={exportData} />}
 
         <Card>
           <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">

@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { isNetworkError, type DataRepository } from '@/data/repository'
-import type { AppData, Category, Profile, Project, Reminder, Subtask, Task, TaskStatus } from '@/types'
+import type { AppData, Category, DateOnly, Profile, Project, Reminder, Subtask, Task, TaskStatus } from '@/types'
 import { errorMessage, nowISO, uid } from '@/lib/utils'
 import { nextOccurrence } from '@/lib/recurrence'
 import { formatRelative } from '@/lib/dates'
@@ -27,6 +27,8 @@ interface DataApi {
   moveTask: (id: string, status: TaskStatus, orderedIds?: string[]) => void
   moveTasks: (ids: string[], status: TaskStatus) => void
   setTasksStartDate: (ids: string[], date: string | null) => void
+  /** Põe (date = hoje) ou tira (null) tarefas do "Meu dia". */
+  setMyDay: (ids: string[], date: DateOnly | null) => void
   duplicateTask: (id: string) => Task | undefined
   archiveTasks: (ids: string[]) => void
   restoreTasks: (ids: string[]) => void
@@ -330,6 +332,15 @@ export function DataProvider({ repo, children }: { repo: DataRepository; childre
       saveWithRecurrence(changed)
     },
     [saveWithRecurrence],
+  )
+
+  /** Põe (date = hoje) ou tira (null) tarefas do "Meu dia". */
+  const setMyDay = useCallback(
+    (ids: string[], date: DateOnly | null) => {
+      const changed = dataRef.current.tasks.filter((t) => ids.includes(t.id) && (t.myDay ?? null) !== date).map((t) => ({ ...t, myDay: date }))
+      if (changed.length) saveTasks(changed)
+    },
+    [saveTasks],
   )
 
   const setTasksStartDate = useCallback(
@@ -645,6 +656,7 @@ export function DataProvider({ repo, children }: { repo: DataRepository; childre
       moveTask,
       moveTasks,
       setTasksStartDate,
+      setMyDay,
       duplicateTask,
       archiveTasks,
       restoreTasks,
@@ -664,7 +676,7 @@ export function DataProvider({ repo, children }: { repo: DataRepository; childre
     }),
     [
       data, state, loadError, pending, repo.kind, reload, createTask, updateTask, moveTask, moveTasks,
-      setTasksStartDate, duplicateTask, archiveTasks, restoreTasks, deleteTasks, toggleSubtask, createProject,
+      setTasksStartDate, setMyDay, duplicateTask, archiveTasks, restoreTasks, deleteTasks, toggleSubtask, createProject,
       updateProject, deleteProject, createCategory, updateCategory, deleteCategory, updateProfile, importData,
       createReminder, updateReminder, deleteReminder,
     ],

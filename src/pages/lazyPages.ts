@@ -6,6 +6,7 @@ import { lazy, type ComponentType } from 'react'
  */
 const loaders = {
   dashboard: () => import('./DashboardPage'),
+  myDay: () => import('./MyDayPage'),
   board: () => import('./BoardPage'),
   backlog: () => import('./BacklogPage'),
   projects: () => import('./ProjectsPage'),
@@ -29,6 +30,7 @@ function page<K extends keyof Loaders, N extends keyof Awaited<ReturnType<Loader
 }
 
 export const DashboardPage = page('dashboard', 'DashboardPage')
+export const MyDayPage = page('myDay', 'MyDayPage')
 export const BoardPage = page('board', 'BoardPage')
 export const BacklogPage = page('backlog', 'BacklogPage')
 export const ProjectsPage = page('projects', 'ProjectsPage')
@@ -48,6 +50,7 @@ export const TermsPage = page('legal', 'TermsPage')
 
 const ROUTES: [RegExp, keyof Loaders][] = [
   [/^\/$/, 'dashboard'],
+  [/^\/meu-dia\/?$/, 'myDay'],
   [/^\/quadro\/?$/, 'board'],
   [/^\/backlog\/?$/, 'backlog'],
   [/^\/projetos\/?$/, 'projects'],

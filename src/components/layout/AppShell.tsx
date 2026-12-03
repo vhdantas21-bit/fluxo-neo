@@ -4,6 +4,7 @@ import { Check, CloudOff, Ellipsis, HardDrive, LoaderCircle, LogOut, PanelLeftCl
 import { useAuth } from '@/auth/AuthProvider'
 import { useSafeSignOut } from '@/auth/useSafeSignOut'
 import { Avatar, useAvatarSrc, useDisplayName } from '@/components/profile/Avatar'
+import { useNotificationScheduler } from '@/lib/notifications'
 import { useData } from '@/store/DataProvider'
 import { useTaskModal } from '@/components/tasks/TaskModalProvider'
 import { Button } from '@/components/ui/Button'
@@ -28,7 +29,9 @@ const isTyping = (el: EventTarget | null) =>
   el instanceof HTMLElement && (el.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(el.tagName))
 
 export function AppShell() {
-  const { state, loadError, reload } = useData()
+  const { data, state, loadError, reload } = useData()
+  // Avisos de lembretes e horários (se ligados em Configurações neste aparelho).
+  useNotificationScheduler(data)
   const sync = useSyncState()
   // Virada do dia: a página é remontada para "hoje", prazos e destaques recalcularem.
   const today = useToday()
@@ -40,6 +43,22 @@ export function AppShell() {
   const [moreOpen, setMoreOpen] = useState(false)
   const [shortcutsOpen, setShortcutsOpen] = useState(false)
   const location = useLocation()
+  const go = useNavigate()
+
+  // Clique numa notificação: o service worker (ou a notificação direta) pede para abrir uma página.
+  useEffect(() => {
+    const open = (url: unknown) => {
+      if (typeof url === 'string' && url.startsWith('/')) go(url)
+    }
+    const onSw = (e: MessageEvent) => e.data?.type === 'fluxo:navigate' && open(e.data.url)
+    const onWin = (e: Event) => open((e as CustomEvent<string>).detail)
+    navigator.serviceWorker?.addEventListener('message', onSw)
+    window.addEventListener('fluxo:navigate', onWin)
+    return () => {
+      navigator.serviceWorker?.removeEventListener('message', onSw)
+      window.removeEventListener('fluxo:navigate', onWin)
+    }
+  }, [go])
 
   // Atalhos de teclado globais.
   useEffect(() => {

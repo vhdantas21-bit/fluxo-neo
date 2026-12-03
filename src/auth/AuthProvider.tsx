@@ -21,6 +21,8 @@ interface AuthApi {
   sendPasswordReset: (email: string) => Promise<void>
   updatePassword: (password: string) => Promise<void>
   signOut: () => Promise<void>
+  /** Exclui a conta e todos os dados no servidor (sem volta) e sai. */
+  deleteAccount: () => Promise<void>
 }
 
 const AuthContext = createContext<AuthApi | null>(null)
@@ -125,6 +127,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         const { error } = await db().auth.updateUser({ password })
         if (error) throw new Error(translateAuthError(error.message))
         setRecovering(false)
+      },
+      async deleteAccount() {
+        const client = db()
+        const id = session?.user.id
+        const { error } = await client.rpc('delete_my_account')
+        if (error) {
+          if (error.code === 'PGRST202' || error.message.includes('delete_my_account'))
+            throw new Error('A exclusão de conta ainda não está disponível. Escreva para fluxoneosupport@gmail.com.')
+          throw new Error(translateAuthError(error.message))
+        }
+        if (id) clearOfflineData(id)
+        // A conta já não existe no servidor: encerra só a sessão deste aparelho.
+        await client.auth.signOut({ scope: 'local' }).catch(() => undefined)
       },
       async signOut() {
         const { error } = await db().auth.signOut()

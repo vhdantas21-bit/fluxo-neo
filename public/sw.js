@@ -83,3 +83,23 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(caches.match(req).then((hit) => hit || fetch(req)))
   }
 })
+
+// Clique numa notificação (lembrete/horário): foca uma janela do app já aberta
+// e leva até a página indicada; sem janela aberta, abre uma nova.
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close()
+  const url = (event.notification.data && event.notification.data.url) || '/'
+  event.waitUntil(
+    (async () => {
+      const wins = await self.clients.matchAll({ type: 'window', includeUncontrolled: true })
+      const win = wins.find((w) => new URL(w.url).origin === self.location.origin)
+      if (win) {
+        await win.focus()
+        // O app troca de página sem recarregar (ver AppShell).
+        win.postMessage({ type: 'fluxo:navigate', url })
+        return
+      }
+      await self.clients.openWindow(url)
+    })(),
+  )
+})

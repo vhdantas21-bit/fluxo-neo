@@ -16,6 +16,7 @@ interface TaskRow {
   notes: string
   recurrence: Recurrence | null
   start_time?: string | null
+  my_day?: string | null
   end_time?: string | null
   position: number
   completed_at: string | null
@@ -92,6 +93,8 @@ export class SupabaseRepository implements DataRepository {
    * indisponíveis (em vez de todas as gravações falharem).
    */
   private hasTimes = false
+  /** Coluna my_day (migração 0006, "Meu dia"). */
+  private hasMyDay = false
   private hasReminders = false
 
   constructor(
@@ -104,6 +107,11 @@ export class SupabaseRepository implements DataRepository {
       const probe = await this.db.from('tasks').select('start_time').limit(1)
       if (probe.error && !missingSchema(probe.error)) check(probe.error)
       this.hasTimes = !probe.error
+    }
+    if (!this.hasMyDay) {
+      const probe = await this.db.from('tasks').select('my_day').limit(1)
+      if (probe.error && !missingSchema(probe.error)) check(probe.error)
+      this.hasMyDay = !probe.error
     }
     const out: ReminderRow[] = []
     for (let from = 0; ; from += PAGE) {
@@ -162,6 +170,7 @@ export class SupabaseRepository implements DataRepository {
         dueDate: r.due_date,
         startTime: hhmm(r.start_time),
         endTime: hhmm(r.end_time),
+        myDay: r.my_day ?? null,
         projectId: r.project_id,
         categoryId: r.category_id,
         notes: r.notes,
@@ -218,6 +227,7 @@ export class SupabaseRepository implements DataRepository {
       recurrence: t.recurrence,
       // Só envia horários se o banco já tem as colunas (migração 0005).
       ...(this.hasTimes ? { start_time: t.startTime, end_time: t.endTime } : {}),
+      ...(this.hasMyDay ? { my_day: t.myDay ?? null } : {}),
       position: t.position,
       completed_at: t.completedAt,
       archived_at: t.archivedAt,

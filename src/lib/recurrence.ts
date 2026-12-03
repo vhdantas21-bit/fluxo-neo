@@ -74,6 +74,7 @@ export function nextOccurrence(task: Task, rule: Recurrence, now: string, positi
     ...task,
     id: uid(),
     status: 'todo',
+    myDay: null, // a próxima ocorrência não entra sozinha no "Meu dia"
     startDate: start,
     dueDate: task.dueDate ? due : null,
     position,

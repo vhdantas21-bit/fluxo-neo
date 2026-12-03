@@ -16,6 +16,7 @@ import {
   BacklogPage,
   BoardPage,
   DashboardPage,
+  MyDayPage,
   ForgotPasswordPage,
   LoginPage,
   NotFoundPage,
@@ -104,6 +105,7 @@ function AppRoutes() {
       <Routes>
         <Route element={<AppShell />}>
           <Route index element={<DashboardPage />} />
+          <Route path="meu-dia" element={<MyDayPage />} />
           <Route path="quadro" element={<BoardPage />} />
           <Route path="backlog" element={<BacklogPage />} />
           <Route path="projetos" element={<ProjectsPage />} />
