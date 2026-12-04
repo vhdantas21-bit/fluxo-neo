@@ -11,10 +11,10 @@ export const NAV: NavItem[] = [
   { to: '/', label: 'Início', short: 'Início', icon: House },
   { to: '/meu-dia', label: 'Meu dia', short: 'Meu dia', icon: Sun },
   { to: '/quadro', label: 'Meu quadro', short: 'Quadro', icon: Columns3 },
+  { to: '/agenda', label: 'Agenda', short: 'Agenda', icon: CalendarDays },
   { to: '/backlog', label: 'Backlog', short: 'Backlog', icon: Inbox },
   { to: '/projetos', label: 'Projetos', short: 'Projetos', icon: FolderKanban },
   { to: '/semana', label: 'Resumo da semana', short: 'Semana', icon: CalendarRange },
-  { to: '/agenda', label: 'Agenda', short: 'Agenda', icon: CalendarDays },
   { to: '/estatisticas', label: 'Estatísticas', short: 'Estatísticas', icon: ChartColumn },
   { to: '/configuracoes', label: 'Configurações', short: 'Configurações', icon: Settings },
 ]

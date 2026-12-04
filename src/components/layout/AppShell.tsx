@@ -164,7 +164,7 @@ function Topbar({ searchOpen, onSearchOpenChange }: { searchOpen: boolean; onSea
       <div className="relative flex h-16 items-center gap-2 px-4 sm:gap-3 sm:px-6 lg:px-0">
         <Link
           to="/"
-          className={cn('shrink-0 rounded-lg transition-[width] duration-200', collapsed ? 'lg:flex lg:w-[4.5rem] lg:justify-center' : 'lg:w-60 lg:px-6')}
+          className={cn('shrink-0 overflow-hidden rounded-lg transition-[width] duration-200', collapsed ? 'lg:flex lg:w-[4.5rem] lg:justify-center' : 'lg:w-60 lg:px-6')}
           aria-label="FLUXO NEO — início"
         >
           <Logo className={cn('hidden sm:flex', collapsed && 'lg:hidden')} />
@@ -316,95 +316,99 @@ function Sidebar() {
   return (
     <aside
       className={cn(
-        'sticky top-16 hidden h-[calc(100dvh-4rem)] shrink-0 flex-col border-r border-glass-border bg-bg/40 py-5 backdrop-blur-xl transition-[width] duration-200 lg:flex',
+        'sticky top-16 hidden h-[calc(100dvh-4rem)] shrink-0 flex-col overflow-hidden border-r border-glass-border bg-bg/40 py-5 backdrop-blur-xl transition-[width] duration-200 lg:flex',
         collapsed ? 'w-[4.5rem] px-2' : 'w-60 px-3',
       )}
     >
-      <nav aria-label="Navegação principal" className="flex flex-col gap-0.5">
-        {NAV.map(({ to, label, icon: Icon }) => (
-          <NavLink
-            key={to}
-            to={to}
-            end={to === '/'}
-            title={collapsed ? label : undefined}
-            aria-label={collapsed ? label : undefined}
-            className={({ isActive }) =>
-              cn(
-                'relative flex items-center overflow-hidden rounded-lg py-2.5 text-sm font-medium transition-colors',
-                collapsed ? 'justify-center px-0' : 'gap-3 px-3',
-                isActive ? 'bg-primary font-semibold text-white shadow-lift' : 'text-fg-muted hover:bg-fg/5 hover:text-fg',
-              )
-            }
+      {/* Largura fixa quando aberto: o conteúdo já nasce no tamanho final e só vai
+          sendo revelado enquanto a barra anima (antes, os nomes quebravam linha e pulavam). */}
+      <div className={cn('flex min-h-0 flex-1 flex-col', collapsed ? 'w-full' : 'w-[13.5rem]')}>
+        <nav aria-label="Navegação principal" className="flex flex-col gap-0.5">
+          {NAV.map(({ to, label, icon: Icon }) => (
+            <NavLink
+              key={to}
+              to={to}
+              end={to === '/'}
+              title={collapsed ? label : undefined}
+              aria-label={collapsed ? label : undefined}
+              className={({ isActive }) =>
+                cn(
+                  'relative flex min-h-10 items-center overflow-hidden rounded-lg py-2.5 text-sm font-medium whitespace-nowrap transition-colors',
+                  collapsed ? 'justify-center px-0' : 'gap-3 px-3',
+                  isActive ? 'bg-primary font-semibold text-white shadow-lift' : 'text-fg-muted hover:bg-fg/5 hover:text-fg',
+                )
+              }
+            >
+              {({ isActive }) => (
+                <>
+                  <Icon size={18} className={cn('shrink-0', isActive ? 'text-white' : 'text-fg-subtle')} aria-hidden />
+                  {!collapsed && label}
+                  {isActive && !collapsed && (
+                    // Corte diagonal com as cores da marca, como nas faixas do topo.
+                    <span aria-hidden className="pointer-events-none absolute inset-y-0 right-2 flex gap-1">
+                      <span className="h-full w-1.5 -skew-x-[24deg] bg-accent" />
+                      <span className="h-full w-1.5 -skew-x-[24deg] bg-white/85" />
+                    </span>
+                  )}
+                  {isActive && collapsed && <span aria-hidden className="absolute inset-x-2 bottom-1 h-0.5 rounded-full bg-accent" />}
+                </>
+              )}
+            </NavLink>
+          ))}
+        </nav>
+
+        <div className="mt-auto flex flex-col gap-2">
+          <button
+            type="button"
+            onClick={toggleSidebar}
+            aria-label={collapsed ? 'Expandir menu' : 'Recolher menu'}
+            aria-expanded={!collapsed}
+            title={collapsed ? 'Expandir menu ([)' : 'Recolher menu ([)'}
+            className={cn(
+              'flex h-9 items-center rounded-lg text-[13px] whitespace-nowrap text-fg-subtle transition-colors hover:bg-fg/5 hover:text-fg',
+              collapsed ? 'justify-center' : 'gap-2.5 px-3',
+            )}
           >
-            {({ isActive }) => (
-              <>
-                <Icon size={18} className={cn('shrink-0', isActive ? 'text-white' : 'text-fg-subtle')} aria-hidden />
-                {!collapsed && label}
-                {isActive && !collapsed && (
-                  // Corte diagonal com as cores da marca, como nas faixas do topo.
-                  <span aria-hidden className="pointer-events-none absolute inset-y-0 right-2 flex gap-1">
-                    <span className="h-full w-1.5 -skew-x-[24deg] bg-accent" />
-                    <span className="h-full w-1.5 -skew-x-[24deg] bg-white/85" />
+            {collapsed ? <PanelLeftOpen size={18} aria-hidden /> : <PanelLeftClose size={18} aria-hidden />}
+            {!collapsed && 'Recolher menu'}
+          </button>
+
+          <div className={cn('surface-panel rounded-xl', collapsed ? 'p-1.5' : 'p-3')}>
+            {mode === 'local' ? (
+              <Link to="/configuracoes" title={collapsed ? 'Modo local: sem conta' : undefined} className={cn('flex text-xs', collapsed ? 'justify-center py-1' : 'items-start gap-2.5')}>
+                <HardDrive size={16} className="mt-0.5 shrink-0 text-fg-subtle" aria-hidden />
+                {collapsed ? (
+                  <span className="sr-only">Modo local</span>
+                ) : (
+                  <span>
+                    <span className="block font-medium text-fg">Modo local</span>
+                    <span className="text-fg-subtle">Sem conta. Configure o Supabase para sincronizar.</span>
                   </span>
                 )}
-                {isActive && collapsed && <span aria-hidden className="absolute inset-x-2 bottom-1 h-0.5 rounded-full bg-accent" />}
-              </>
-            )}
-          </NavLink>
-        ))}
-      </nav>
-
-      <div className="mt-auto flex flex-col gap-2">
-        <button
-          type="button"
-          onClick={toggleSidebar}
-          aria-label={collapsed ? 'Expandir menu' : 'Recolher menu'}
-          aria-expanded={!collapsed}
-          title={collapsed ? 'Expandir menu ([)' : 'Recolher menu ([)'}
-          className={cn(
-            'flex h-9 items-center rounded-lg text-[13px] text-fg-subtle transition-colors hover:bg-fg/5 hover:text-fg',
-            collapsed ? 'justify-center' : 'gap-2.5 px-3',
-          )}
-        >
-          {collapsed ? <PanelLeftOpen size={18} aria-hidden /> : <PanelLeftClose size={18} aria-hidden />}
-          {!collapsed && 'Recolher menu'}
-        </button>
-
-        <div className={cn('surface-panel rounded-xl', collapsed ? 'p-1.5' : 'p-3')}>
-          {mode === 'local' ? (
-            <Link to="/configuracoes" title={collapsed ? 'Modo local: sem conta' : undefined} className={cn('flex text-xs', collapsed ? 'justify-center py-1' : 'items-start gap-2.5')}>
-              <HardDrive size={16} className="mt-0.5 shrink-0 text-fg-subtle" aria-hidden />
-              {collapsed ? (
-                <span className="sr-only">Modo local</span>
-              ) : (
-                <span>
-                  <span className="block font-medium text-fg">Modo local</span>
-                  <span className="text-fg-subtle">Sem conta. Configure o Supabase para sincronizar.</span>
-                </span>
-              )}
-            </Link>
-          ) : (
-            <div className={cn('flex items-center', collapsed ? 'flex-col gap-1.5' : 'gap-2.5')}>
-              <Link to="/configuracoes" className="flex shrink-0 rounded-full" aria-label="Editar perfil" title="Editar perfil">
-                <Avatar src={avatarSrc} name={name} className="h-9 w-9 text-[18px]" />
               </Link>
-              {!collapsed && (
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-[13px] font-medium">{name || 'Sem nome'}</span>
-                  <span className="block truncate text-xs text-fg-subtle">{user?.email}</span>
-                </span>
-              )}
-              <button
-                type="button"
-                onClick={() => void safeSignOut()}
-                className="rounded-md p-1.5 text-fg-subtle hover:bg-surface-2 hover:text-fg"
-                aria-label="Sair"
-                title="Sair"
-              >
-                <LogOut size={16} />
-              </button>
-            </div>
-          )}
+            ) : (
+              <div className={cn('flex items-center', collapsed ? 'flex-col gap-1.5' : 'gap-2.5')}>
+                <Link to="/configuracoes" className="flex shrink-0 rounded-full" aria-label="Editar perfil" title="Editar perfil">
+                  <Avatar src={avatarSrc} name={name} className="h-9 w-9 text-[18px]" />
+                </Link>
+                {!collapsed && (
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-[13px] font-medium">{name || 'Sem nome'}</span>
+                    <span className="block truncate text-xs text-fg-subtle">{user?.email}</span>
+                  </span>
+                )}
+                <button
+                  type="button"
+                  onClick={() => void safeSignOut()}
+                  className="rounded-md p-1.5 text-fg-subtle hover:bg-surface-2 hover:text-fg"
+                  aria-label="Sair"
+                  title="Sair"
+                >
+                  <LogOut size={16} />
+                </button>
+              </div>
+            )}
+          </div>
         </div>
       </div>
     </aside>
